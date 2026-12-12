@@ -1,0 +1,9 @@
+{
+  "name": "ssh-environments",
+  "label": "SSH Environments",
+  "description": "SSH work environments you can attach to a conversation.",
+  "icon": "Terminal",
+  "version": "1.0.0",
+  "tab": {"hidden": true},
+  "api": "plugin_api.py"
+}
