@@ -18,8 +18,10 @@ A [Hermes Agent](https://github.com/NousResearch/hermes-agent) plugin that lets 
 1. Install and enable the plugin:
 
    ```bash
-   hermes plugins install Zaick99/hermes-ssh-environments --enable
+   hermes plugins install Zaick99/hermes-ssh-environments --enable --force
    ```
+
+   **Why `--force`?** Hermes scans community plugins and blocks any with a `caution` verdict. This one gets that verdict because it starts `ssh`, `scp` and the macOS `security` tool, and shows `~/.ssh/id_ed25519` as an example key path. Run the command without `--force` first to read the full report, and review the code before you override it.
 
 2. Restart the gateway:
 
