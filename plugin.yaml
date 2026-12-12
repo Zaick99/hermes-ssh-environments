@@ -1,0 +1,16 @@
+name: ssh-environments
+label: SSH Environments
+kind: standalone
+version: 1.0.0
+author: Zaick99
+description: >
+  SSH work environments with password or key sign-in. Save a server once, attach one or
+  more to a conversation, and the agent works on them with ssh_exec and ssh_copy.
+  Passwords are stored in the macOS Keychain and are not sent to the model.
+requires_hermes: ">=0.22.5"
+provides_tools:
+  - ssh_exec
+  - ssh_copy
+provides_hooks:
+  - pre_llm_call
+  - on_session_delete
