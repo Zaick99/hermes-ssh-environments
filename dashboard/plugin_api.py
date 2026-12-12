@@ -1,4 +1,4 @@
-"""Desktop app routes: /api/plugins/ssh-environments/... Passwords go in and never come out."""
+"""Rotte della app desktop: /api/plugins/ssh-ambienti/... Le password entrano, non escono mai."""
 import hashlib
 import importlib
 import importlib.util
@@ -8,9 +8,9 @@ from pathlib import Path
 from fastapi import APIRouter, Body
 from fastapi.responses import JSONResponse
 
-# Hermes loads this file on its own, so the plugin package has to be loaded by path.
+# Hermes carica questo file da solo: il pacchetto del plugin va caricato per percorso.
 _ROOT = Path(__file__).resolve().parents[1]
-_PKG = "_ssh_environments_" + hashlib.sha256(str(_ROOT).encode()).hexdigest()[:12]
+_PKG = "_ssh_ambienti_" + hashlib.sha256(str(_ROOT).encode()).hexdigest()[:12]
 if _PKG not in sys.modules:
     _spec = importlib.util.spec_from_loader(_PKG, loader=None, is_package=True)
     _package = importlib.util.module_from_spec(_spec)
@@ -23,14 +23,49 @@ router = APIRouter()
 
 
 def _state(session: str) -> dict:
-    return {"envs": store.load()["envs"], "attached": [e["id"] for e in store.attached(session)]}
+    data = store.load()
+    return {
+        "envs": store.effective_envs(data.get("default_ids")),
+        "attached": [e["id"] for e in store.attached(session)],
+        "default_ids": data.get("default_ids", []),
+    }
+
+
+@router.put("/defaults")
+def set_defaults(body: dict = Body(...)):
+    """Imposta la lista di server predefiniti per questo profilo."""
+    try:
+        new_ids = [str(i) for i in body.get("ids") or []]
+        data = store.load()
+        # Validazione: gli ID devono corrispondere ad ambienti esistenti
+        known = {e["id"] for e in data["envs"]}
+        for i in new_ids:
+            if i not in known:
+                raise store.EnvError(f"ID {i} non corrisponde a un ambiente esistente.")
+        data["default_ids"] = new_ids
+        store._write(data_dir() / "ambienti.json", data)
+        return {"ok": True}
+    except store.EnvError as exc:
+        return _failed(exc)
+
+
+@router.delete("/defaults")
+def reset_defaults():
+    """Reseta la lista di server predefiniti (non rimuove nulla)."""
+    try:
+        data = store.load()
+        data["default_ids"] = []
+        store._write(data_dir() / "ambienti.json", data)
+        return {"ok": True}
+    except store.EnvError as exc:
+        return _failed(exc)
 
 
 def _failed(exc: Exception) -> JSONResponse:
     return JSONResponse({"detail": str(exc)}, status_code=400)
 
 
-# def, not async def: the Keychain and ssh block, and FastAPI runs these in a thread.
+# def e non async def: portachiavi e ssh bloccano, FastAPI le esegue in un thread.
 @router.get("/state")
 def state(session: str = ""):
     return _state(session)
@@ -60,7 +95,7 @@ def delete(env_id: str):
 @router.post("/envs/{env_id}/test")
 def test(env_id: str):
     env = next((e for e in store.load()["envs"] if e["id"] == env_id), None)
-    return runner.test(env) if env else {"ok": False, "message": "This environment no longer exists."}
+    return runner.test(env) if env else {"ok": False, "message": "Questo ambiente non esiste più."}
 
 
 @router.post("/attach")

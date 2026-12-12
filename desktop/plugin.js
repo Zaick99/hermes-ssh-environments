@@ -1,5 +1,5 @@
-// SSH Environments, app half: button next to the message box, "new environment" dialog, settings page.
-// Loaded without a build step: no JSX, only `h()`.
+// Ambienti SSH, metà app: pulsante accanto al messaggio, finestra "nuovo ambiente", pagina impostazioni.
+// File caricato senza build: niente JSX, solo `h()`.
 import {
   atom, Button, Checkbox, cn, Codicon, COMPOSER_AREAS, ConfirmDialog, Dialog, DialogContent, DialogDescription,
   DialogFooter, DialogHeader, DialogTitle, host, Input, PALETTE_AREA, Popover, PopoverContent, PopoverTrigger,
@@ -7,13 +7,15 @@ import {
 } from '@hermes/plugin-sdk'
 import { createElement as h, useEffect, useState } from 'react'
 
-const $envs = atom([])          // saved environments
-const $attached = atom([])      // ids attached to the chat in front
-const $pending = atom([])       // ids chosen in a new chat, which has no id yet
-const $form = atom(null)        // null = closed, otherwise { env, attachOnSave }
-const $offline = atom('')       // why the backend does not answer
+const $envs = atom([])          // ambienti salvati
+const $attached = atom([])      // id collegati alla chat in primo piano
+const $pending = atom([])       // id scelti in una chat nuova, che non ha ancora un id
+const $form = atom(null)        // null = chiusa, altrimenti { env, attachOnSave }
+const $offline = atom('')       // motivo per cui il backend non risponde
+const $defaultIds = atom([])    // ID di default per questa chat (incluso la sessione)
+const $query = atom('')         // query di ricerca nel popover
 let rest = null
-let armedAt = 0                 // when the first message of a new chat was sent
+let armedAt = 0                 // quando è partito il primo messaggio di una chat nuova
 
 const sessionId = () => host.state.focusedStoredSessionId.get() || ''
 const message = error => String(error?.detail || error?.message || error).replace(/^Error:\s*/, '')
@@ -24,6 +26,7 @@ async function refresh() {
   try {
     const state = await rest(`/state?session=${encodeURIComponent(session)}`)
     $envs.set(state.envs)
+    $defaultIds.set(state.default_ids || [])
     $offline.set('')
     if (session === sessionId()) $attached.set(state.attached)
   } catch (error) {
@@ -31,7 +34,7 @@ async function refresh() {
   }
 }
 
-// In a new chat the choice stays here until the first message is sent.
+// In una chat nuova la scelta resta qui finché non parte il primo messaggio.
 async function choose(ids) {
   const session = sessionId()
   if (!session) {
@@ -72,7 +75,7 @@ function EnvForm({ env, attachOnSave }) {
   const set = key => event => setForm(old => ({ ...old, [key]: event.target.value }))
   const close = () => $form.set(null)
 
-  // "user@server:port" pasted into the address fills in the other fields.
+  // "utente@server:porta" incollato nell'indirizzo riempie gli altri campi.
   const splitAddress = () => {
     const match = /^(?:ssh:\/\/|ssh\s+)?(?:([^@\s]+)@)?([^:\s/]+)(?::(\d+))?$/.exec(form.host.trim())
     if (match) setForm(old => ({ ...old, host: match[2], user: match[1] || old.user, port: match[3] || old.port }))
@@ -84,15 +87,15 @@ function EnvForm({ env, attachOnSave }) {
     setError('')
     try {
       const saved = await rest('/envs', { method: 'POST', body: form, timeoutMs: 60000 })
-      // From here on the environment exists: a second attempt edits it instead of creating another.
+      // Da qui l'ambiente esiste: un secondo tentativo lo modifica invece di crearne un altro.
       setForm(old => ({ ...old, id: saved.env.id, name: saved.env.name, password: '' }))
       await refresh()
       if (!saved.test.ok) {
-        setError(`Saved, but the sign-in fails. ${saved.test.message}`)
+        setError(`Salvato, ma l'accesso non riesce. ${saved.test.message}`)
         return
       }
       if (attachOnSave) await choose([...new Set([...currentChoice(), saved.env.id])])
-      host.notify({ kind: 'success', message: `${saved.env.name}: signed in` })
+      host.notify({ kind: 'success', message: `${saved.env.name}: accesso riuscito` })
       close()
     } catch (failure) {
       setError(message(failure))
@@ -107,34 +110,34 @@ function EnvForm({ env, attachOnSave }) {
     h(DialogContent, { className: 'max-w-md' },
       h('form', { onSubmit: submit, className: 'grid gap-3', autoComplete: 'off' },
         h(DialogHeader, null,
-          h(DialogTitle, null, env ? `Edit ${env.name}` : 'New SSH environment'),
-          h(DialogDescription, null, 'The password is stored in this Mac’s Keychain and is not sent to the model.')),
+          h(DialogTitle, null, env ? `Modifica ${env.name}` : 'Nuovo ambiente SSH'),
+          h(DialogDescription, null, 'La password resta nel Portachiavi di questo Mac. Il modello non la vede.')),
         h('div', { className: 'grid gap-2', style: { gridTemplateColumns: '1fr 5rem' } },
-          h(Field, { label: 'Address' }, h(Input, {
+          h(Field, { label: 'Indirizzo' }, h(Input, {
             autoFocus: true, required: true, value: form.host, onChange: set('host'), onBlur: splitAddress,
             placeholder: 'server.example.com', spellCheck: false })),
-          h(Field, { label: 'Port' }, h(Input, {
+          h(Field, { label: 'Porta' }, h(Input, {
             value: form.port, onChange: set('port'), inputMode: 'numeric', placeholder: '22' }))),
         h('div', { className: 'grid grid-cols-2 gap-2' },
-          h(Field, { label: 'User' }, h(Input, {
+          h(Field, { label: 'Utente' }, h(Input, {
             required: true, value: form.user, onChange: set('user'), placeholder: 'root', spellCheck: false })),
-          h(Field, { label: 'Name' }, h(Input, {
-            value: form.name, onChange: set('name'), placeholder: form.host || 'Production', maxLength: 40 }))),
+          h(Field, { label: 'Nome' }, h(Input, {
+            value: form.name, onChange: set('name'), placeholder: form.host || 'Produzione', maxLength: 40 }))),
         h(SegmentedControl, {
           value: form.auth, onChange: auth => setForm(old => ({ ...old, auth })),
-          options: [{ id: 'password', label: 'Password' }, { id: 'key', label: 'SSH key' }] }),
+          options: [{ id: 'password', label: 'Password' }, { id: 'key', label: 'Chiave SSH' }] }),
         byPassword
           ? h(Field, { label: 'Password' }, h(Input, {
               type: 'password', value: form.password, onChange: set('password'), autoComplete: 'new-password',
-              placeholder: hasPassword ? 'Leave empty to keep it' : '' }))
-          : h(Field, { label: 'Key file (optional)' }, h(Input, {
+              placeholder: hasPassword ? 'Lascia vuoto per non cambiarla' : '' }))
+          : h(Field, { label: 'File della chiave (facoltativo)' }, h(Input, {
               value: form.key_path, onChange: set('key_path'), placeholder: '~/.ssh/id_ed25519', spellCheck: false })),
-        h(Field, { label: 'Initial folder (optional)' }, h(Input, {
+        h(Field, { label: 'Cartella iniziale (facoltativa)' }, h(Input, {
           value: form.cwd, onChange: set('cwd'), placeholder: '/var/www', spellCheck: false })),
         error && h('p', { role: 'alert', className: 'text-xs text-destructive' }, error),
         h(DialogFooter, null,
-          h(Button, { type: 'button', variant: 'ghost', disabled: busy, onClick: close }, 'Cancel'),
-          h(Button, { type: 'submit', disabled: busy }, busy ? 'Testing…' : 'Save and test')))))
+          h(Button, { type: 'button', variant: 'ghost', disabled: busy, onClick: close }, 'Annulla'),
+          h(Button, { type: 'submit', disabled: busy }, busy ? 'Provo l’accesso…' : 'Salva e prova')))))
 }
 
 function IconAction({ label, icon, ...props }) {
@@ -149,7 +152,7 @@ function EnvActions({ env, onDelete, beforeOpen }) {
     try {
       const result = await rest(`/envs/${env.id}/test`, { method: 'POST', timeoutMs: 60000 })
       host.notify({ kind: result.ok ? 'success' : 'error',
-        message: result.ok ? `${env.name}: signed in` : `${env.name}: ${result.message}` })
+        message: result.ok ? `${env.name}: accesso riuscito` : `${env.name}: ${result.message}` })
     } catch (error) {
       host.notify({ kind: 'error', message: message(error) })
     } finally {
@@ -157,11 +160,11 @@ function EnvActions({ env, onDelete, beforeOpen }) {
     }
   }
   return h('div', { className: 'flex shrink-0 items-center' },
-    h(IconAction, { label: `Test ${env.name}`, icon: testing ? 'loading' : 'debug-disconnect',
+    h(IconAction, { label: `Prova l'accesso a ${env.name}`, icon: testing ? 'loading' : 'debug-disconnect',
       disabled: testing, onClick: test }),
-    h(IconAction, { label: `Edit ${env.name}`, icon: 'edit',
+    h(IconAction, { label: `Modifica ${env.name}`, icon: 'edit',
       onClick: () => { beforeOpen?.(); $form.set({ env }) } }),
-    onDelete && h(IconAction, { label: `Delete ${env.name}`, icon: 'trash', onClick: () => onDelete(env) }))
+    onDelete && h(IconAction, { label: `Elimina ${env.name}`, icon: 'trash', onClick: () => onDelete(env) }))
 }
 
 function EnvText({ env }) {
@@ -174,38 +177,67 @@ function EnvText({ env }) {
 function Offline() {
   const reason = useValue($offline)
   return reason ? h('p', { role: 'alert', className: 'px-1 py-1 text-xs text-destructive' },
-    `The plugin does not respond: ${reason}`) : null
+    `Il plugin non risponde: ${reason}`) : null
 }
 
-// Button next to the "+": a list with checkboxes, tick as many as you like.
+// Pulsante accanto al "+": elenco con caselle, se ne possono spuntare quanti se ne vuole.
 function ComposerButton() {
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
   const envs = useValue($envs)
   const chosen = useChosen()
   const names = envs.filter(env => chosen.includes(env.id)).map(env => env.name)
-  const label = names.length === 0 ? 'SSH' : names.length === 1 ? names[0] : `${names.length} servers`
+  const label = names.length === 0 ? 'SSH' : names.length === 1 ? names[0] : `${names.length} server`
   const toggle = id => choose(chosen.includes(id) ? chosen.filter(other => other !== id) : [...chosen, id])
-  return h(Popover, { open, onOpenChange: next => { setOpen(next); if (next) void refresh() } },
+
+  // Filtro locale per nome, host, utente e porta
+  const fold = value => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  const filterEnvs = (envs, query) => {
+    const terms = fold(query).trim().split(/\s+/).filter(Boolean)
+    return envs.filter(env => {
+      const haystack = fold([env.name, env.host, env.user, `${env.host}:${env.port}`, env.port].join(' '))
+      return terms.every(term => haystack.includes(term))
+    })
+  }
+
+  const visible = filterEnvs(envs, query)
+
+  const toggleOpen = next => {
+    setOpen(next)
+    if (next) {
+      setQuery('')
+      void refresh()
+    }
+  }
+
+  return h(Popover, { open, onOpenChange: toggleOpen },
     h(PopoverTrigger, { asChild: true },
       h(Button, {
-        type: 'button', variant: 'ghost', size: 'sm', title: names.length ? `SSH: ${names.join(', ')}` : 'Attach SSH servers',
+        type: 'button', variant: 'ghost', size: 'sm', title: names.length ? `SSH: ${names.join(', ')}` : 'Collega server SSH',
         className: cn('h-(--composer-control-size) max-w-40', names.length > 0 && 'text-primary hover:text-primary') },
         h(Codicon, { name: 'remote' }), h('span', { className: 'truncate' }, label))),
     h(PopoverContent, { align: 'start', side: 'top', className: 'w-80' },
       h(Offline),
       envs.length === 0
-        ? h('p', { className: 'px-1 py-1 text-xs text-(--ui-text-secondary)' }, 'No environments saved.')
-        : h('div', { className: 'grid max-h-72 gap-0.5 overflow-y-auto' }, envs.map(env =>
-            h('div', { key: env.id, className: 'flex items-center gap-1 rounded px-1 hover:bg-(--chrome-action-hover)' },
-              h('label', { className: 'flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1.5' },
-                h(Checkbox, { checked: chosen.includes(env.id), 'aria-label': `Attach ${env.name}`,
-                  className: 'border-(--ui-text-tertiary)', onCheckedChange: () => void toggle(env.id) }),
-                h(EnvText, { env })),
-              h(EnvActions, { env, beforeOpen: () => setOpen(false) })))),
+        ? h('p', { className: 'px-1 py-1 text-xs text-(--ui-text-secondary)' }, 'Nessun ambiente salvato.')
+        : h('div', { className: 'grid max-h-72 gap-0.5 overflow-y-auto' },
+            visible.length === 0
+              ? h('p', { role: 'status', className: 'px-1 py-1 text-xs text-(--ui-text-secondary)' }, 'Nessun risultato.')
+              : visible.map(env =>
+                  h('div', { key: env.id, className: 'flex items-center gap-1 rounded px-1 hover:bg-(--chrome-action-hover)' },
+                    h('label', { className: 'flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1.5' },
+                      h(Checkbox, { checked: chosen.includes(env.id), 'aria-label': `Collega ${env.name}`,
+                        className: 'border-(--ui-text-tertiary)', onCheckedChange: () => void toggle(env.id) }),
+                      h(EnvText, { env })),
+                    h(EnvActions, { env, beforeOpen: () => setOpen(false) })))),
       h('div', { className: 'mt-1 border-t border-(--ui-stroke-secondary) pt-1' },
+        envs.length > 0 && h(Input, {
+          value: query, onChange: e => setQuery(e.target.value),
+          placeholder: 'Cerca server', 'aria-label': 'Cerca server SSH', spellCheck: false,
+          className: 'mb-1 h-7 text-xs' }),
         h(Button, { type: 'button', variant: 'ghost', size: 'sm', className: 'w-full justify-start px-1',
           onClick: () => { setOpen(false); $form.set({ attachOnSave: true }) } },
-          h(Codicon, { name: 'add' }), 'New environment'))))
+          h(Codicon, { name: 'add' }), 'Nuovo ambiente'))))
 }
 
 function SettingsPage() {
@@ -215,30 +247,30 @@ function SettingsPage() {
   return h('div', { className: 'grid gap-3' },
     h('div', { className: 'flex items-center justify-between gap-3' },
       h('p', { className: 'text-xs text-(--ui-text-secondary)' },
-        'Servers Hermes can connect to. Pick them in each chat with the SSH button next to the message box.'),
-      h(Button, { type: 'button', size: 'sm', onClick: () => $form.set({}) }, 'New environment')),
+        'Server a cui Hermes può collegarsi. In ogni chat li scegli dal pulsante SSH accanto al messaggio.'),
+      h(Button, { type: 'button', size: 'sm', onClick: () => $form.set({}) }, 'Nuovo ambiente')),
     h(Offline),
-    envs.length === 0 && h('p', { className: 'text-xs text-(--ui-text-tertiary)' }, 'No environments saved.'),
+    envs.length === 0 && h('p', { className: 'text-xs text-(--ui-text-tertiary)' }, 'Nessun ambiente salvato.'),
     envs.map(env => h('div', { key: env.id,
       className: 'flex items-center gap-2 border-b border-(--ui-stroke-secondary) py-2' },
       h(EnvText, { env }), h(EnvActions, { env, onDelete: setDoomed }))),
     doomed && h(ConfirmDialog, {
-      open: true, destructive: true, title: `Delete ${doomed.name}?`, confirmLabel: 'Delete', cancelLabel: 'Cancel',
-      description: 'Removes the environment from every chat and deletes its password from the Keychain.',
+      open: true, destructive: true, title: `Eliminare ${doomed.name}?`, confirmLabel: 'Elimina', cancelLabel: 'Annulla',
+      description: 'Toglie l’ambiente da tutte le chat e cancella la password dal Portachiavi.',
       onClose: () => setDoomed(null),
       onConfirm: async () => { await rest(`/envs/${doomed.id}`, { method: 'DELETE' }); await refresh() } }))
 }
 
-// One dialog for the whole app, mounted in the status bar.
+// Una sola finestra per tutta l'app, montata nella barra di stato.
 function FormHost() {
   const form = useValue($form)
   return form ? h(EnvForm, { key: form.env?.id || 'new', ...form }) : null
 }
 
 export default {
-  id: 'ssh-environments',
-  name: 'SSH Environments',
-  description: 'SSH servers with password or key sign-in; attach one or more to a chat.',
+  id: 'ssh-ambienti',
+  name: 'Ambienti SSH',
+  description: 'Server SSH con password o chiave, collegabili alla chat anche più di uno insieme.',
   register(ctx) {
     rest = ctx.rest
     ctx.registerMany([
@@ -251,13 +283,13 @@ export default {
         }
         return draft
       } } },
-      { id: 'new', area: PALETTE_AREA, data: { id: 'ssh-environments.new', label: 'New SSH environment',
+      { id: 'new', area: PALETTE_AREA, data: { id: 'ssh-ambienti.new', label: 'Nuovo ambiente SSH',
         keywords: ['ssh', 'server', 'password'], run: () => $form.set({ attachOnSave: true }) } }
     ])
-    ctx.registerSettingsPage?.({ id: 'settings', title: 'SSH Environments', icon: 'remote', render: () => h(SettingsPage) })
+    ctx.registerSettingsPage?.({ id: 'settings', title: 'Ambienti SSH', icon: 'remote', render: () => h(SettingsPage) })
     ctx.onDispose(host.state.focusedStoredSessionId.subscribe(session => {
       $attached.set([])
-      // The new chat just got its id: the choice becomes its own.
+      // La chat nuova ha appena ricevuto il suo id: la scelta diventa sua.
       if (session && armedAt && Date.now() - armedAt < 60000) {
         const ids = $pending.get()
         armedAt = 0
@@ -267,6 +299,7 @@ export default {
         void refresh()
       }
     }))
+    void refresh()
     ctx.onDispose(() => $form.set(null))
   }
 }
