@@ -1,4 +1,8 @@
-# SSH Environments for Hermes Agent
+<p align="center">
+  <img src="assets/icon.svg" alt="SSH Environments icon: a terminal prompt with a small wing and a status light" width="88" height="88">
+</p>
+
+<h1 align="center">SSH Environments for Hermes Agent</h1>
 
 A [Hermes Agent](https://github.com/NousResearch/hermes-agent) plugin that lets you save SSH servers, with a **password** or a key, and attach **one or more of them** to a conversation. The agent then runs commands and copies files on the attached servers.
 
