@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="113" height="28" viewBox="0 0 113 28" role="img" aria-label="Security">
+<path fill="#1C1C20" d="M0 0h81v28H0z"/><path fill="#F4EFE4" d="M81 0h32v28H81z"/>
+<text x="40.5" y="17.5" fill="#fff" font-family="Verdana,DejaVu Sans,Geneva,sans-serif" font-size="10" text-anchor="middle" textLength="57">SECURITY</text>
+<path transform="translate(90 7)" fill="none" stroke="#1C1C20" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M7 1l5.5 2v3.6c0 3.3-2.3 5.6-5.5 6.9-3.2-1.3-5.5-3.6-5.5-6.9V3zM4.6 7l1.7 1.7L9.6 5.4"/>
+</svg>

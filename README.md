@@ -1,129 +1,120 @@
-<p align="center">
-  <img src="assets/icon.svg" alt="SSH Environments icon: a terminal prompt with a small wing and a status light" width="88" height="88">
-</p>
+<div align="center">
 
-<h1 align="center">SSH Environments for Hermes Agent</h1>
+<img src="assets/readme/hero.svg" width="100%" alt="SSH Environments, a Hermes Agent plugin that attaches saved SSH servers to a conversation">
 
-A [Hermes Agent](https://github.com/NousResearch/hermes-agent) plugin that lets you save SSH servers, with a **password** or a key, and attach **one or more of them** to a conversation. The agent then runs commands and copies files on the attached servers.
+# SSH Environments: SSH servers for Hermes Agent
 
-- An **SSH** button next to the message box in the desktop app, with a checkbox per server.
-- Passwords are stored in the macOS Keychain, never in a file.
-- The agent can only use the servers attached to the current conversation. Its subagents inherit them.
-- Commands go through the same approval rules as the Hermes terminal.
+**A [Hermes Agent](https://github.com/NousResearch/hermes-agent) plugin that saves SSH servers and attaches them to a conversation.**<br>
+Tick one or ten, then ask: the agent runs commands and copies files there.
 
-## Requirements
+<a href="LICENSE"><img src="assets/readme/badge-license.svg" height="28" alt="MIT license"></a>
+<a href="https://github.com/NousResearch/hermes-agent"><img src="assets/readme/badge-hermes.svg" height="28" alt="Hermes Agent 0.22.5 or later"></a>
+<a href="#security"><img src="assets/readme/badge-macos.svg" height="28" alt="macOS Keychain"></a>
 
-- macOS (the plugin uses the macOS Keychain)
-- Hermes Agent 0.22.5 or later. Tested with 0.23.5.
-- `plugins.isolation: in_process`, which is the default. With `host` the plugin refuses to run commands.
+<a href="#install"><img src="assets/readme/badge-install.svg" height="28" alt="Install"></a>
+<a href="#use-it"><img src="assets/readme/badge-use.svg" height="28" alt="Use it"></a>
+<a href="#security"><img src="assets/readme/badge-security.svg" height="28" alt="Security"></a>
+
+<br>
+
+<img src="assets/readme/card-button.svg" width="49%" alt="One button, many servers: an SSH button next to the message box, with a checkbox per server">
+<img src="assets/readme/card-keychain.svg" width="49%" alt="Passwords in the Keychain: stored by macOS, never in a file and never sent to the model">
+<img src="assets/readme/card-scope.svg" width="49%" alt="Only what you attach: the agent sees only the servers of this conversation, subagents too">
+<img src="assets/readme/card-approvals.svg" width="49%" alt="Same approval rules: every remote command goes through the Hermes terminal approvals">
+<img src="assets/readme/card-files.svg" width="49%" alt="Commands and files: runs commands and copies files with ssh and scp, on one server or all">
+<img src="assets/readme/card-cli.svg" width="49%" alt="Chat and terminal: /ssh in the chat, hermes ssh-environments in the shell">
+
+<img src="assets/readme/pond.svg" width="100%" alt="">
+
+</div>
 
 ## Install
 
-1. Install and enable the plugin:
+You need macOS and Hermes Agent 0.22.5 or later (tested with 0.23.5), with `plugins.isolation: in_process`, the default.
 
-   ```bash
-   hermes plugins install Zaick99/hermes-ssh-environments --enable
-   ```
+```bash
+hermes plugins install Zaick99/hermes-ssh-environments --enable
+hermes gateway restart
+```
 
-   Run it in a terminal. Hermes scans community plugins, shows you a security report with a `caution` verdict, and asks whether to go on. The verdict is expected: the plugin starts `ssh`, `scp` and the macOS `security` tool, and shows `~/.ssh/id_ed25519` as an example key path. Read the report and the code before you accept.
+Hermes scans the plugin and shows a security report with a `caution` verdict before asking whether to go on. That is expected: the plugin starts
+`ssh`, `scp` and the macOS `security` tool. Read the report and the code before you accept. If the restart reports a live session, let it finish and run it again.
 
-2. Restart the gateway:
-
-   ```bash
-   hermes gateway restart
-   ```
-
-   If it reports a live session, let that session finish and run the command again.
-
-3. Turn on the button in the desktop app:
-   1. Open **Capabilities → Plugins**.
-   2. Press **Rescan** and search for `SSH Environments`.
-   3. Turn on the **Desktop** switch.
-
-Skip step 3 if you only use Hermes in the terminal.
+For the button in the desktop app: **Capabilities → Plugins**, **Rescan**, search `SSH Environments` and turn on **Desktop**.
 
 ## Add a server
 
-**In the app:** press **SSH** next to the message box, then **New environment**. Fill in the address, user and password, and press **Save and test**. You can paste `user@server:port` into the address field.
+**In the app**: press **SSH** next to the message box, then **New environment**, fill in address, user and password, and press **Save and test**.
+You can paste `user@server:port` into the address field.
 
-**In the terminal:**
-
-```bash
-hermes ssh-environments add
-```
-
-The password is asked for without being shown. Leave it empty to sign in with an SSH key.
+**In the terminal**: `hermes ssh-environments add`. The password is asked for without being shown; leave it empty to sign in with a key.
 
 Never type a password in the chat.
 
 ## Use it
 
-Press **SSH** in a conversation and tick the servers you want. Then ask as usual, for example: *"Check the free disk space on all servers."*
+Press **SSH** in a conversation, tick the servers, and ask as usual: *"Check the free disk space on all servers."*
 
-| In the chat | What it does |
-|---|---|
-| `/ssh` | Lists the environments; `[x]` marks the attached ones |
-| `/ssh add <name> [name...]` | Attaches servers to the conversation |
-| `/ssh remove <name> [name...]` | Detaches them |
-| `/ssh test <name>` | Tests the sign-in |
-
-| In the terminal | What it does |
-|---|---|
-| `hermes ssh-environments list` | Lists the environments |
-| `hermes ssh-environments add` | Adds one |
-| `hermes ssh-environments test <name>` | Tests the sign-in |
-| `hermes ssh-environments delete <name>` | Deletes one and its password |
+| In the chat | In the terminal | What it does |
+|---|---|---|
+| `/ssh` | `hermes ssh-environments list` | Lists the environments; in the chat `[x]` marks the attached ones |
+| `/ssh add <name> [name...]` | `hermes ssh-environments add` | Attaches servers to the conversation · adds a new one |
+| `/ssh remove <name> [name...]` | `hermes ssh-environments delete <name>` | Detaches them · deletes one and its password |
+| `/ssh test <name>` | `hermes ssh-environments test <name>` | Tests the sign-in |
 
 ## Security
 
 Read this before you save the password of an important server.
 
-- **At rest,** passwords are encrypted by the macOS Keychain. The plugin's own file holds only names, addresses, ports, users, key paths and folders.
-- **While you are logged in, any program running as your user can read them** without a prompt, because they are saved with the system `security` tool. That includes an agent with terminal access. The plugin never sends a password to the model, but it cannot stop an agent from looking one up.
+- **At rest** the macOS Keychain encrypts the passwords. The plugin's own file holds only names, addresses, ports, users, key paths and folders.
+- **While you are logged in, any program running as your user can read them** without a prompt, an agent with terminal access included.
+  The plugin never sends a password to the model, but it cannot stop an agent from looking one up.
 - For important servers, prefer a key with a passphrase loaded in `ssh-agent`, and a user other than `root`.
-- The host key of a new server is accepted on the first connection. If it changes later, the connection is refused.
-- **Permanent approvals ("always") in Hermes also apply to SSH commands.** Review `command_allowlist` in `~/.hermes/config.yaml`.
+- A new server's host key is accepted on first connection; if it changes later, the connection is refused.
+- **Permanent approvals ("always") in Hermes apply to SSH commands too.** Review `command_allowlist` in `~/.hermes/config.yaml`.
 
-## Update
+## Questions
+
+**Does it work on Linux or Windows?** Not yet: passwords live in the macOS Keychain.
+
+**Does `cd` carry over between commands?** No. Each command starts a new shell, so `cd` and `export` do not stick. Use `nohup` or `tmux` for long jobs; a command runs for at most 10 minutes.
+
+**Keys with a passphrase?** Yes, once they are loaded in `ssh-agent`.
+
+**Will a Hermes update break it?** It might: the plugin uses two internal Hermes modules, `tools.approval` and `tools.interrupt`.
+
+## Update and uninstall
 
 ```bash
-hermes plugins update ssh-environments
+hermes plugins update ssh-environments     # then restart the gateway
 ```
 
-Hermes scans the new version and asks again. Then restart the gateway.
-
-## Uninstall
-
-Delete your environments first, so that their passwords leave the Keychain:
+To uninstall, delete your environments first, so their passwords leave the Keychain, then remove the plugin:
 
 ```bash
 hermes ssh-environments delete <name>
-```
-
-Then remove the plugin:
-
-```bash
 hermes plugins remove ssh-environments
 ```
 
-## Known limits
-
-- macOS only.
-- Each command starts a new shell: `cd` and `export` do not carry over. Use `nohup` or `tmux` for long jobs.
-- A command runs for at most 10 minutes.
-- Keys with a passphrase must already be loaded in `ssh-agent`.
-- The plugin uses two internal Hermes modules (`tools.approval` and `tools.interrupt`), so a Hermes update may break it.
-
 ## Development
 
-`tests/server.py` starts two local SSH servers that accept only a few harmless commands. `tests/check.py` runs the end-to-end checks against them.
+`tests/server.py` starts two local SSH servers that accept only a few harmless commands; `tests/check.py` runs the end-to-end checks against them.
 
 ```bash
 uv run --no-project --with asyncssh tests/server.py
 ```
 
-Run `tests/check.py` in another terminal with the Python environment that Hermes uses. Set `HERMES_AGENT_DIR` if Hermes is not in `~/.hermes/hermes-agent`. The checks create temporary Keychain items and delete them at the end.
+Run `tests/check.py` in another terminal with the Python environment Hermes uses, and set `HERMES_AGENT_DIR` if Hermes is not in `~/.hermes/hermes-agent`.
+The checks create temporary Keychain items and delete them at the end.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Hermes Agent belongs to [Nous Research](https://github.com/NousResearch/hermes-agent).
+
+<div align="center">
+
+<br>
+
+<a href="https://github.com/Zaick99/hermes-ssh-environments"><img src="assets/readme/finale.svg" width="100%" alt="Take the duck home. If it saved you a few logins, leave it a star."></a>
+
+</div>

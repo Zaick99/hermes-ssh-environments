@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="28" viewBox="0 0 104 28" role="img" aria-label="Install">
+<path fill="#1C1C20" d="M0 0h72v28H0z"/><path fill="#FFA800" d="M72 0h32v28H72z"/>
+<text x="36" y="17.5" fill="#fff" font-family="Verdana,DejaVu Sans,Geneva,sans-serif" font-size="10" text-anchor="middle" textLength="48">INSTALL</text>
+<path transform="translate(81 7)" fill="none" stroke="#1C1C20" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M1 1.5h12v11H1zM3.5 5l2 2-2 2M7.5 9.5h3"/>
+</svg>
